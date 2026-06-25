@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>长征行军日志 · 1934—1936</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EDE6D6;
+    --paper-deep:#E3D9C4;
+    --ink:#2B2620;
+    --ink-soft:#5A5246;
+    --stamp:#A23B2E;
+    --stamp-deep:#7E2C22;
+    --moss:#5C6B4F;
+    --verdigris:#3E5C58;
+    --kraft:#8B6F4E;
+    --line:rgba(43,38,32,0.16);
+    --serif:'Noto Serif SC', 'Songti SC', serif;
+    --sans:'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --mono:'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--sans);}
+  body{
+    background-image:
+      radial-gradient(circle at 18% 8%, rgba(139,111,78,0.07), transparent 40%),
+      radial-gradient(circle at 82% 92%, rgba(92,107,79,0.08), transparent 45%);
+  }
+  /* paper grain */
+  .grain{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0.05;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  header{
+    position:relative;
+    padding:22px 28px 18px;
+    border-bottom:2px solid var(--ink);
+    display:flex;align-items:flex-end;justify-content:space-between;
+    gap:18px;flex-wrap:wrap;
+  }
+  .title-block{display:flex;align-items:center;gap:14px;}
+  .seal{width:46px;height:46px;flex:none;}
+  h1{
+    font-family:var(--serif);font-weight:900;font-size:clamp(26px,4vw,38px);
+    margin:0;letter-spacing:.04em;line-height:1;
+  }
+  .subtitle{
+    font-family:var(--mono);font-size:12px;color:var(--ink-soft);
+    letter-spacing:.08em;margin-top:6px;
+  }
+  .ledger{
+    display:flex;gap:22px;font-family:var(--mono);font-size:12px;color:var(--ink-soft);
+  }
+  .ledger b{
+    display:block;font-family:var(--serif);font-size:19px;color:var(--ink);font-weight:700;
+  }
+  .ledger span{display:block;letter-spacing:.06em;}
+
+  main{display:flex;align-items:stretch;min-height:0;}
+  .map-pane{
+    position:relative;flex:1 1 58%;
+    height:calc(100vh - 168px);
+    border-right:2px solid var(--ink);
+  }
+  #map{width:100%;height:100%;filter:sepia(0.35) saturate(1.15) hue-rotate(-8deg) contrast(1.04) brightness(1.02);}
+  .map-pane::after{ /* vignette to blend map into paper frame */
+    content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 70px 10px rgba(43,38,32,0.25);
+  }
+  .map-toolbar{
+    position:absolute;top:14px;left:14px;z-index:30;display:flex;gap:8px;
+  }
+  .map-toolbar button{
+    font-family:var(--mono);font-size:11px;letter-spacing:.05em;
+    background:var(--paper);border:1.5px solid var(--ink);color:var(--ink);
+    padding:7px 10px;cursor:pointer;border-radius:2px;
+  }
+  .map-toolbar button:hover{background:var(--ink);color:var(--paper);}
+
+  .log-pane{
+    flex:1 1 42%;display:flex;flex-direction:column;
+    height:calc(100vh - 168px);
+  }
+  .log-head{
+    padding:14px 22px 10px;border-bottom:1.5px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;flex:none;
+  }
+  .log-head h2{font-family:var(--serif);font-size:15px;margin:0;font-weight:700;letter-spacing:.05em;}
+  .nav-btns{display:flex;gap:6px;}
+  .nav-btns button{
+    width:30px;height:30px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);
+    cursor:pointer;font-size:14px;border-radius:2px;
+  }
+  .nav-btns button:disabled{opacity:.3;cursor:default;}
+  .nav-btns button:not(:disabled):hover{background:var(--ink);color:var(--paper);}
+
+  .log-list{flex:1;overflow-y:auto;padding:16px 20px 30px;}
+  .card{
+    position:relative;background:var(--paper-deep);
+    border:1.3px solid var(--line);border-radius:2px;
+    padding:14px 16px 14px 52px;margin-bottom:14px;cursor:pointer;
+    transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .card:nth-child(odd){transform:rotate(-0.35deg);}
+  .card:nth-child(even){transform:rotate(0.35deg);}
+  .card:hover{box-shadow:0 3px 10px rgba(43,38,32,0.15);}
+  .card.active{
+    border-color:var(--stamp);
+    background:#F3ECDD;
+    box-shadow:0 4px 14px rgba(162,59,46,0.22);
+    transform:rotate(0deg) scale(1.01);
+  }
+  .badge{
+    position:absolute;left:10px;top:14px;width:30px;height:30px;
+    border:2px solid var(--stamp);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-weight:700;font-size:13px;color:var(--stamp-deep);
+    background:rgba(162,59,46,0.06);
+  }
+  .card.active .badge{background:var(--stamp);color:var(--paper);}
+  .card .place{
+    font-family:var(--serif);font-weight:700;font-size:16px;margin:0 0 2px;
+    display:flex;align-items:baseline;gap:8px;
+  }
+  .card .place small{font-family:var(--mono);font-size:11px;color:var(--ink-soft);font-weight:400;}
+  .card .when{font-family:var(--mono);font-size:11px;color:var(--stamp-deep);letter-spacing:.04em;margin-bottom:6px;}
+  .card p{margin:0;font-size:13.5px;line-height:1.65;color:var(--ink-soft);}
+
+  footer{
+    border-top:2px solid var(--ink);padding:10px 24px;
+    display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+    background:var(--paper);
+  }
+  .progress-wrap{flex:1 1 280px;display:flex;align-items:center;gap:12px;}
+  .progress-track{
+    flex:1;height:6px;background:var(--line);border-radius:3px;position:relative;overflow:hidden;
+  }
+  .progress-fill{
+    position:absolute;left:0;top:0;height:100%;background:var(--stamp);
+    width:0%;transition:width .5s ease;
+  }
+  .progress-label{font-family:var(--mono);font-size:11px;color:var(--ink-soft);white-space:nowrap;}
+  .autoplay-btn{
+    font-family:var(--mono);font-size:11px;border:1.5px solid var(--ink);background:transparent;
+    padding:6px 12px;cursor:pointer;border-radius:2px;color:var(--ink);
+  }
+  .autoplay-btn.on{background:var(--moss);color:var(--paper);border-color:var(--moss);}
+  .fine-print{font-family:var(--mono);font-size:10px;color:var(--ink-soft);max-width:420px;line-height:1.5;}
+
+  /* Leaflet marker / polyline styling */
+  .stamp-icon{
+    font-family:var(--serif);font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--stamp-deep);
+  }
+  .stamp-icon .ring{
+    width:30px;height:30px;border-radius:50%;border:2px solid var(--stamp);
+    display:flex;align-items:center;justify-content:center;font-size:12px;
+    background:rgba(237,230,214,0.92);box-shadow:0 1px 4px rgba(43,38,32,.35);
+  }
+  .stamp-icon.active .ring{
+    width:38px;height:38px;background:var(--stamp);color:var(--paper);
+    border-color:var(--stamp-deep);font-size:14px;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(162,59,46,.45);}
+    50%{box-shadow:0 0 0 8px rgba(162,59,46,0);}
+  }
+  .leaflet-overlay-pane path.march-line{
+    stroke-dasharray:9 7;
+    animation:march 1.1s linear infinite;
+  }
+  @keyframes march{to{stroke-dashoffset:-16;}}
+  .leaflet-popup-content-wrapper{
+    background:var(--paper);border-radius:2px;border:1.5px solid var(--ink);
+  }
+  .leaflet-popup-content{font-family:var(--sans);font-size:12.5px;margin:10px 12px;}
+  .leaflet-popup-content b{font-family:var(--serif);}
+  .leaflet-popup-tip{background:var(--paper);border:1.5px solid var(--ink);}
+
+  @media (max-width:880px){
+    main{flex-direction:column;}
+    .map-pane,.log-pane{height:auto;}
+    .map-pane{height:46vh;border-right:none;border-bottom:2px solid var(--ink);}
+    .log-pane{height:auto;}
+    .log-list{max-height:48vh;}
+    header{padding:16px 16px;}
+    .ledger{gap:14px;}
+  }
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header>
+  <div class="title-block">
+    <svg class="seal" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#A23B2E" stroke-width="3"/>
+      <path d="M50 14 L61 42 L91 42 L66 59 L75 88 L50 70 L25 88 L34 59 L9 42 L39 42 Z"
+            fill="none" stroke="#A23B2E" stroke-width="2.4" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>长征行军日志</h1>
+      <div class="subtitle">中央红军（红一方面军）主力北上路线 · 1934.10 — 1935.10</div>
+    </div>
+  </div>
+  <div class="ledger">
+    <div><b>≈12,500km</b><span>二万五千里</span></div>
+    <div><b>≈368天</b><span>瑞金 → 吴起镇</span></div>
+    <div><b>11省</b><span>跨越行政区</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="map-pane">
+    <div id="map"></div>
+    <div class="map-toolbar">
+      <button id="fitBtn">查看全程</button>
+    </div>
+  </div>
+
+  <div class="log-pane">
+    <div class="log-head">
+      <h2>行军记事 · 共 <span id="totalCount"></span> 站</h2>
+      <div class="nav-btns">
+        <button id="prevBtn" title="上一站">←</button>
+        <button id="nextBtn" title="下一站">→</button>
+      </div>
+    </div>
+    <div class="log-list" id="logList"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="progress-wrap">
+    <button class="autoplay-btn" id="autoBtn">▶ 自动播放</button>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">第 1 / 11 站</div>
+  </div>
+  <div class="fine-print">
+    地图坐标、日期与里程均为依据公开史料整理的近似值，用于呈现长征大致路线与节奏，并非精确测量数据；地图图块来自 OpenStreetMap，加载需要网络连接。
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const stops = [
+  {
+    place:"瑞金", alt:"江西 · 出发地", when:"1934年10月16日", elapsed:"第 0 天",
+    lat:25.886, lng:116.027,
+    text:"中央红军主力告别中央苏区，连夜渡过于都河，向西踏上一条谁也不知道终点的远征路。出发时全军约8.6万人，携带的家当几乎就是全部的根。"
+  },
+  {
+    place:"湘江", alt:"广西 · 血战之地", when:"1934年11月下旬", elapsed:"约第 40 天",
+    lat:25.61, lng:110.66,
+    text:"在湘江边遭遇国民党军重兵合围，连续数日血战才勉强突围。这是长征途中损失最惨重的一仗，部队由出发时的八万余人锐减至三万余人。"
+  },
+  {
+    place:"遵义", alt:"贵州 · 转折之地", when:"1935年1月", elapsed:"约第 90 天",
+    lat:27.726, lng:106.927,
+    text:"占领遵义后召开了著名的遵义会议，重新调整了领导核心与军事方针。后来的史述常将这里视为长征命运的转折点。"
+  },
+  {
+    place:"赤水河", alt:"川黔滇交界", when:"1935年1—3月", elapsed:"约第 120 天",
+    lat:28.59, lng:105.70,
+    text:"红军在赤水河流域四次往返渡河，用机动迂回甩开数倍于己的追兵，史称“四渡赤水”，被视为长征中最见运筹之功的一段。"
+  },
+  {
+    place:"安顺场 · 大渡河", alt:"四川 · 天险渡口", when:"1935年5月", elapsed:"约第 210 天",
+    lat:29.07, lng:102.33,
+    text:"大渡河水急浪高，先锋连乘夜色强渡，为后续主力撕开一道缺口。当地人记得，七十多年前太平天国的队伍也曾在此折戟。"
+  },
+  {
+    place:"泸定桥", alt:"四川 · 铁索关口", when:"1935年5月29日", elapsed:"约第 225 天",
+    lat:29.91, lng:102.23,
+    text:"二十余名突击队员顶着对岸火力，徒手攀过被抽掉桥板的铁索，飞夺泸定桥，为主力打通了北上的最后一道天险。"
+  },
+  {
+    place:"夹金山", alt:"四川 · 雪山垭口", when:"1935年6月", elapsed:"约第 240 天",
+    lat:30.9, lng:102.85,
+    text:"终年积雪、空气稀薄的夹金山是红军翻越的第一座大雪山，不少战士因严寒与高原反应倒在了垭口附近，再没能站起来。"
+  },
+  {
+    place:"松潘草地", alt:"四川 · 沼泽地带", when:"1935年8—9月", elapsed:"约第 300 天",
+    lat:33.58, lng:102.97,
+    text:"看似平坦的若尔盖草地下面藏着深陷的沼泽，缺粮、严寒与泥沼让这一段路程付出了沉重的代价，是长征中最艰苦的路段之一。"
+  },
+  {
+    place:"腊子口", alt:"甘肃 · 北上门户", when:"1935年9月17日", elapsed:"约第 335 天",
+    lat:34.07, lng:103.97,
+    text:"攻克两侧绝壁夹峙的天险腊子口，红军终于打开通往甘肃的北上门户，走出了雪山草地的绝境。"
+  },
+  {
+    place:"吴起镇", alt:"陕西 · 主线终点", when:"1935年10月19日", elapsed:"第 368 天",
+    lat:36.92, lng:108.17,
+    text:"中央红军主力抵达陕北吴起镇，与陕北红军会师。历经约一年、跨越约十一个省份后，主力部队抵达陕北时仅余约七千余人。"
+  },
+  {
+    place:"延安", alt:"陕西 · 大本营初定", when:"1936—1937年", elapsed:"会师之后",
+    lat:36.585, lng:109.49,
+    text:"随着红二、红四方面军及红二十五军等陆续在甘肃会宁等地会师，陕甘根据地以延安为中心逐步稳固，成为此后十余年的革命大本营。"
+  }
+];
+
+let current = 0;
+let autoplayTimer = null;
+
+// ---------- map ----------
+const map = L.map('map', {scrollWheelZoom:true, zoomControl:true}).setView([32.5,107], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom:13, minZoom:4,
+  attribution:'&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+function makeIcon(idx, active){
+  return L.divIcon({
+    className:'stamp-icon' + (active ? ' active' : ''),
+    html:'<div class="ring">'+(idx+1)+'</div>',
+    iconSize: active ? [38,38] : [30,30],
+    iconAnchor: active ? [19,19] : [15,15]
+  });
+}
+
+const latlngs = stops.map(s => [s.lat, s.lng]);
+const marchLine = L.polyline(latlngs, {
+  color:'#A23B2E', weight:3, opacity:0.85, className:'march-line'
+}).addTo(map);
+
+const markers = stops.map((s,i) => {
+  const m = L.marker([s.lat,s.lng], {icon: makeIcon(i,false)}).addTo(map);
+  m.bindPopup('<b>'+s.place+'</b><br>'+s.when);
+  m.on('click', () => goTo(i));
+  return m;
+});
+
+document.getElementById('fitBtn').addEventListener('click', () => {
+  map.fitBounds(marchLine.getBounds(), {padding:[40,40]});
+});
+
+// ---------- log list ----------
+const logList = document.getElementById('logList');
+document.getElementById('totalCount').textContent = stops.length;
+
+stops.forEach((s,i) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'card-'+i;
+  card.innerHTML =
+    '<div class="badge">'+(i+1)+'</div>'+
+    '<div class="place">'+s.place+' <small>'+s.alt+'</small></div>'+
+    '<div class="when">'+s.when+' · '+s.elapsed+'</div>'+
+    '<p>'+s.text+'</p>';
+  card.addEventListener('click', () => goTo(i));
+  logList.appendChild(card);
+});
+
+// ---------- navigation / state ----------
+function goTo(i){
+  current = Math.max(0, Math.min(stops.length-1, i));
+  const s = stops[current];
+
+  document.querySelectorAll('.card').forEach((c,idx) => {
+    c.classList.toggle('active', idx===current);
+  });
+  document.getElementById('card-'+current).scrollIntoView({behavior:'smooth', block:'nearest'});
+
+  markers.forEach((m,idx) => m.setIcon(makeIcon(idx, idx===current)));
+  map.flyTo([s.lat,s.lng], 6.4, {duration:0.9});
+  markers[current].openPopup();
+
+  const pct = (current/(stops.length-1))*100;
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressLabel').textContent = '第 '+(current+1)+' / '+stops.length+' 站';
+
+  document.getElementById('prevBtn').disabled = current===0;
+  document.getElementById('nextBtn').disabled = current===stops.length-1;
+}
+
+document.getElementById('prevBtn').addEventListener('click', () => goTo(current-1));
+document.getElementById('nextBtn').addEventListener('click', () => goTo(current+1));
+
+const autoBtn = document.getElementById('autoBtn');
+autoBtn.addEventListener('click', () => {
+  if(autoplayTimer){
+    clearInterval(autoplayTimer);
+    autoplayTimer = null;
+    autoBtn.textContent = '▶ 自动播放';
+    autoBtn.classList.remove('on');
+  } else {
+    autoBtn.textContent = '⏸ 停止播放';
+    autoBtn.classList.add('on');
+    autoplayTimer = setInterval(() => {
+      if(current >= stops.length-1){
+        clearInterval(autoplayTimer); autoplayTimer=null;
+        autoBtn.textContent='▶ 自动播放'; autoBtn.classList.remove('on');
+        return;
+      }
+      goTo(current+1);
+    }, 3600);
+  }
+});
+
+goTo(0);
+</script>
+</body>
+</html>
